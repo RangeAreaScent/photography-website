@@ -1,14 +1,4 @@
 {
-  "redirects": [
-    {
-      "source": "/monthly",
-      "destination": "/monthly/2026-07",
-      "permanent": false
-    },
-    {
-      "source": "/monthly/",
-      "destination": "/monthly/2026-07",
-      "permanent": false
-    }
-  ]
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist"
 }

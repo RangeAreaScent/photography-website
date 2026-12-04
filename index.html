@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!--meta-->
+  <meta name="theme-color" content="#0e0d0c">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body data-route="">
+  <a class="skip" href="#view">Skip to content</a>
+  <div id="ambient" aria-hidden="true"><i class="a"></i><i class="b"></i></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <header class="chrome top" id="chrome-top">
+    <a class="mark" href="/" data-link data-cursor="Home">Doohee Lee<span>Photographs</span></a>
+    <nav aria-label="Primary">
+      <a href="/works" data-link>Works</a>
+      <a href="/monthly" data-link>Monthly</a>
+      <a href="/drift" data-link>Drift</a>
+      <a href="/about" data-link>About</a>
+    </nav>
+  </header>
+
+  <main id="view" tabindex="-1"></main>
+
+  <footer class="chrome bottom" id="chrome-bottom">
+    <div class="counter" id="counter" aria-hidden="true">
+      <b class="n">00</b><span class="of"></span><span class="lbl"></span>
+    </div>
+    <button class="sound" id="sound" type="button" aria-pressed="false" data-cursor="Sound">
+      <canvas width="56" height="20" aria-hidden="true"></canvas>
+      <span class="sound-lbl">Sound <em>off</em></span>
+    </button>
+  </footer>
+  <p class="sr" id="status" role="status" aria-live="polite"></p>
+
+  <audio id="bgm" src="/audio/sakartvelo.mp3" loop preload="none"></audio>
+  <div class="cursor" id="cursor" aria-hidden="true"><i class="dot"></i><i class="ring"><span></span></i></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

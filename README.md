@@ -1,6 +1,9 @@
 # d612.space — 운영 가이드
 
-개인 포토그래피 사이트. Astro 정적 사이트 → GitHub → Vercel 자동 배포.
+개인 포토그래피 사이트 ("Projection Room" 디자인). Vite + vanilla TypeScript 정적 사이트 → GitHub → Vercel 자동 배포.
+
+> **예전 사이트(Astro, 밝은 회색 디자인)로 돌아가기**: 모든 예전 코드는 git 태그 `legacy-v1`에 그대로 있습니다.
+> `git checkout legacy-v1` 로 확인하거나, 라이브를 되돌리려면 `git revert -m 1 <병합 커밋>` (자세한 내용은 아래 "되돌리기").
 
 - **라이브**: https://d612.space
 - **저장소**: https://github.com/RangeAreaScent/photography-website
@@ -187,7 +190,7 @@ git commit -m "monthly: 2026-07"
 git push
 ```
 
-→ https://d612.space/monthly 의 sub-nav에 자동으로 추가됨.
+→ https://d612.space/monthly 에 자동으로 추가됨 (가장 위가 최신).
 
 ---
 
@@ -228,7 +231,7 @@ photos:
 
 `./04-new-series/01.jpg` 경로는 **변환 후의 `src/content/` 안 경로** 기준. 스크립트가 알아서 그 자리에 변환본을 떨굽니다.
 
-- `title`: 시리즈 제목 (좌측 sub-nav에 표시)
+- `title`: 시리즈 제목 (Works 목차에 표시)
 - `year`: 연도
 - `order`: 정렬 순서 (낮을수록 먼저). 새 시리즈는 보통 마지막 번호 +1
 - `intro`: 선택. 시리즈 헤더 아래 표시
@@ -242,7 +245,7 @@ git commit -m "works: add 시리즈명"
 git push
 ```
 
-→ Works 메뉴 클릭 시 sub-nav에 시리즈 자동 등록.
+→ Works 목차(`/works`)에 시리즈가 자동으로 추가됨.
 
 ---
 
@@ -310,93 +313,80 @@ exiftool -gps:all= -location:all= -overwrite_original src/content/monthly/*.jpg
 
 ## 자주 바꾸는 것
 
-### 이름·브랜드명
+### 이름·소개글·이메일
 
-- `src/components/Header.astro` — sidebar 상단 `Doohee Lee`
-- `src/layouts/Base.astro` — `siteName`, default title
-- `src/pages/about.astro` — title
-- `src/pages/404.astro` — title
+- 이름과 소개 문장: `src/views/about.ts` (이메일 `mailto:` 링크도 여기)
+- 상단 왼쪽 `Doohee Lee / Photographs`: `index.html` 의 `.mark`
+- 페이지별 제목·설명(링크 미리보기): `scripts/site-meta.mjs`
 
-### 연락처
+### 색·폰트
 
-`src/pages/about.astro` 와 `src/components/Header.astro`의:
+`src/style.css` 맨 위 `:root` 블록 (배경 `--ground`, 글자 `--ink`, 포인트 `--amber`).
+폰트는 `@fontsource-variable` (Fraunces, Geist Mono) — `src/main.ts` 상단 import. 외부 CDN 없음.
 
-- `hello@example.com` → 실제 이메일
-- `https://instagram.com` → 실제 인스타그램 URL
+### 음악
 
-### 배경색·텍스트색
+`public/audio/sakartvelo.mp3` 교체 (같은 파일명 유지). 음악은 페이지를 옮겨도 끊기지 않고, 브라우저 정책상 클릭 후에만 시작됩니다.
 
-`src/styles/global.css` 상단 `:root` 블록:
+### Drift 설정
 
-```css
---bg: #eaeeee;            /* 배경 */
---text: #2a2c2c;          /* 주 텍스트 */
---text-muted: #6a6e6e;    /* 회색 텍스트 */
---text-faint: #9aa0a0;    /* 가장 옅은 회색 */
---rule: #cdd2d2;          /* 구분선 */
+한 장당 시간은 화면 오른쪽 아래 `8s` 버튼 (8/12/20초, 브라우저에 저장). 전환 효과 기본은 `dissolve`, `?fx=mist` 로 안개 효과 미리보기 (`src/gl.ts`).
+
+---
+
+## 사진 → 사이트 흐름
+
+```
+originals/ ──prepare-photos──▶ src/content/ ──prepare-site──▶ public/img, public/og, src/data.json ──vite build──▶ dist/
+ (로컬, git 제외)              (git에 들어감)                   (자동 생성, git 제외)
 ```
 
-### 폰트
+- `prepare-photos`: 예전과 동일 (긴 쪽 3000px JPEG, GPS 제거).
+- `prepare-site`: 새로 추가. `src/content` 의 `.md` + 사진을 읽어 AVIF/WebP 3단계 크기, 링크 미리보기 이미지(1200x630), 데이터 파일을 만듭니다. `npm run dev` / `npm run build` 가 자동으로 실행. 사진 파일 내용이 바뀌면 자동으로 새로 만들고, 안 쓰는 생성 파일은 자동 정리.
+- `npm run dev` 중에 admin이나 Finder로 `src/content` 를 바꾸면 자동으로 다시 만들고 새로고침됩니다.
+- 사진 하나가 깨지거나 없어도 빌드는 멈추지 않고 경고만 출력하고 그 사진만 건너뜁니다 (터미널의 `[site]` 경고 확인).
+- 각 사진의 `title` / `caption` (admin에서 입력): `caption`(없으면 `title`)이 접근성용 설명(alt)으로 쓰이고, 확대 화면 하단에 `title` 이 표시됩니다.
 
-`src/styles/global.css`:
+## URL (예전 주소 그대로 유지)
 
-```css
---font-serif: 'Fraunces', 'Iowan Old Style', 'Source Serif Pro', Georgia, serif;
-```
+`/`, `/works` (목차), `/works/<시리즈 파일명>`, `/monthly`, `/monthly/<월 파일명>` (해당 달로 바로 이동), `/drift`, `/about`.
+시리즈 slug 는 `.md` 파일명 (예: `03-studies-of-sky`) 이라 예전 링크가 그대로 작동합니다.
 
-다른 Google Fonts로 바꾸려면 `src/layouts/Base.astro`의 `<link rel="stylesheet" href="https://fonts.googleapis.com/...">`도 같이 교체.
+## 되돌리기 (Rollback)
 
-### 사이드바 폭
-
-`src/components/Header.astro`의 `.site-nav { width: 200px }`. Sub-nav 폭은 `.sub-nav { width: 170px; left: 200px }`. 본문 `margin-left`는 `src/layouts/Base.astro`에서 `370px`.
-
-세 값이 연동됨 — 사이드바 폭 바꾸면 sub-nav `left`와 본문 `margin-left`도 같이 조정.
+- 예전 사이트 코드 전체: git 태그 `legacy-v1` (`git checkout legacy-v1`).
+- 라이브를 예전으로: 병합 커밋을 `git revert -m 1 <커밋>` 후 push (Vercel이 자동 재배포), 또는 Vercel 대시보드 Deployments 에서 병합 이전 배포를 **Promote to Production**.
+- 병합 전 점검용 미리보기: `projection-room` 브랜치를 push 하면 Vercel 이 Preview URL 을 만듭니다 (production 은 영향 없음).
 
 ---
 
 ## 파일 구조 요약
 
 ```
+index.html                       # HTML 셸 (헤더·푸터·오디오)
+vite.config.ts                   # 개발 서버(4321), 메타 주입, content 변경 감지
 src/
-├── pages/
-│   ├── index.astro              # /         홈 (이번 달 monthly + 인사글)
-│   ├── about.astro              # /about
-│   ├── 404.astro                # 404
-│   ├── monthly/
-│   │   ├── index.astro          # /monthly  → 최신 월 자동 표시
-│   │   └── [slug].astro         # /monthly/2026-06
-│   └── works/
-│       ├── index.astro          # /works    → 첫 시리즈 자동 표시
-│       └── [slug].astro         # /works/01-first-light
-│
-├── content/                     # ← 사진과 메타 여기에 넣기
-│   ├── monthly/
-│   │   ├── 2026-06.jpg
-│   │   └── 2026-06.md
-│   └── works/
-│       ├── 01-first-light.md
-│       └── 01-first-light/
-│           ├── 01.jpg
-│           ├── 02.jpg
-│           └── 03.jpg
-│
-├── components/
-│   └── Header.astro             # 사이드바 + sub-nav
-├── layouts/
-│   └── Base.astro               # 전체 HTML 셸 + 메타 태그
-├── styles/
-│   └── global.css               # 색·폰트·타이포 토큰
-├── lib/
-│   └── og.ts                    # OpenGraph 이미지 생성 헬퍼
-└── content.config.ts            # Content Collections 스키마
+├── main.ts                      # 라우터 + 진입점
+├── style.css                    # 디자인 토큰·전체 스타일
+├── gl.ts                        # Drift 전환 (WebGL)
+├── audio.ts, cursor.ts, chrome.ts, util.ts
+├── views/                       # home, works(릴), contents(목차), monthly, drift, about, notfound
+├── content/                     # ← 사진과 메타 여기에 (admin 이 관리)
+│   ├── monthly/2026-06.md, 2026-06.jpg
+│   └── works/01-first-light.md, 01-first-light/01.jpg ...
+├── assets/doohee.webp           # About 사진
+└── data.json                    # (자동 생성)
 
-public/
-└── robots.txt                   # 크롤러용
+scripts/
+├── admin.mjs, admin-ui/         # admin GUI (변경 없음)
+├── prepare-photos.mjs           # originals → src/content
+├── prepare-site.mjs             # src/content → public/img, public/og, src/data.json
+├── site-meta.mjs                # 페이지별 title / description / OG
+├── postbuild.mjs                # 경로별 HTML, sitemap, 404
+└── write-monthly-redirect.mjs   # admin 이 호출하는 호환용 (예전 /monthly 리다이렉트 제거만 함)
 
-astro.config.mjs                 # site URL, sitemap 설정
-package.json
-README.md                        # 이 파일
-start.command                    # 더블클릭으로 dev 서버 시작
+public/                          # robots, manifest, 아이콘, 오디오, (img, og 는 자동 생성)
+package.json  vercel.json  start.command  admin.command
 ```
 
 ---
@@ -465,9 +455,10 @@ dig www.d612.space
 
 ## 의존성 / 기술 스택
 
-- **[Astro 5](https://astro.build)** — 정적 사이트 빌더. 이미지 자동 최적화 (WebP/AVIF, srcset)
-- **[Fraunces](https://fonts.google.com/specimen/Fraunces)** — Google Fonts (Cereal 매거진 결의 serif)
-- **[@astrojs/sitemap](https://docs.astro.build/en/guides/integrations-guide/sitemap/)** — sitemap.xml 자동 생성
+- **[Vite](https://vite.dev)** — 번들러·개발 서버 (vanilla TypeScript, 프레임워크 없음)
+- **[sharp](https://sharp.pixelplumbing.com)** — 이미지 변환 (AVIF/WebP, 링크 미리보기 이미지)
+- **Fraunces + Geist Mono** — `@fontsource-variable` 로 자체 호스팅 (외부 CDN 없음)
+- sitemap.xml 은 `scripts/postbuild.mjs` 가 직접 생성
 - **[Vercel](https://vercel.com)** — 호스팅 (Hobby 무료 티어)
 
 업데이트:
@@ -477,7 +468,7 @@ npm outdated         # 새 버전 있는 패키지 확인
 npm update           # minor·patch 업데이트
 ```
 
-Major 업데이트(Astro 5 → 6 등)는 changelog 보고 수동.
+Major 업데이트(Vite 등)는 changelog 보고 수동. Node 20.19 이상 필요 (`package.json` 의 `engines`).
 
 ---
 
@@ -489,5 +480,5 @@ Major 업데이트(Astro 5 → 6 등)는 changelog 보고 수동.
 
 ```bash
 cd ~/Projects
-zip -r "photography-backup-$(date +%Y-%m-%d).zip" "Photography website" -x "*/node_modules/*" "*/dist/*" "*/.astro/*"
+zip -r "photography-backup-$(date +%Y-%m-%d).zip" "Photography website" -x "*/node_modules/*" "*/dist/*"
 ```
