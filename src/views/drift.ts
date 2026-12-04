@@ -1,6 +1,6 @@
 import { all, shuffle, picture, reduced } from '../util';
 import { setAmbient, setCounter, ambientEl } from '../chrome';
-import { isOn, play, pause, canAutoplay, level } from '../audio';
+import { isOn, pause, startForDrift, startedForDrift, releaseDrift, level } from '../audio';
 import { go } from '../main';
 import { createGL } from '../gl';
 
@@ -9,6 +9,16 @@ const STEPS = [8, 12, 20];
 const KEY = 'pr-drift-seconds';
 const stored = Number(localStorage.getItem(KEY));
 let seconds = STEPS.includes(stored) ? stored : 8;
+
+let fsByDrift = false;
+/** Fullscreen for Drift. Call it from the click that opens Drift (a user gesture; Safari needs it inside the click). */
+export function enterDriftFullscreen() {
+  if (!document.fullscreenEnabled || document.fullscreenElement) return;
+  document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => {
+    fsByDrift = true;
+    if (document.body.dataset.route !== 'drift') { document.exitFullscreen().catch(() => {}); fsByDrift = false; } // left Drift before it finished
+  }).catch(() => {});
+}
 
 export function drift(el: HTMLElement) {
   const slides = shuffle(all());
@@ -125,30 +135,22 @@ export function drift(el: HTMLElement) {
   pulse();
 
   show(0);
-  // Music rule: if it was already playing, leave it alone. If not, Drift starts it, and stops it again when you leave.
-  // remember=false keeps the visitor's saved sound preference untouched by this temporary start.
-  const wasPlaying = isOn();
+  // Music rule: already playing -> untouched. Otherwise Drift starts it for this visit and stops it again on leaving.
+  // The click that opened Drift already tried to start it (main.ts, inside the click: Safari needs that); this is the fallback.
   let left = false;
-  // Fullscreen on entry (needs the click that brought us here; silently skipped otherwise, and unsupported on iPhone).
-  let enteredFs = false;
-  if (document.fullscreenEnabled && !document.fullscreenElement && (navigator as any).userActivation?.isActive) {
-    document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => {
-      enteredFs = true;
-      if (left && document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    }).catch(() => {});
-  }
-  if (!wasPlaying) {
-    (canAutoplay() ? play(false) : Promise.resolve(false)).then((ok) => {
-      if (left) { if (ok && !wasPlaying) pause(false); return; }
+  if (!isOn()) {
+    startForDrift().then((ok) => {
+      if (left) { if (ok) pause(false); releaseDrift(); return; }
       if (!ok && !isOn()) soundBtn.classList.add('nudge');
     });
   }
-
   return () => {
     clearTimeout(tm); clearTimeout(idle); cancelAnimationFrame(pulseRaf); seq++; gl?.destroy(); soundBtn.classList.remove('nudge');
     left = true;
-    if (!wasPlaying && isOn()) pause(false);
-    if (enteredFs && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (startedForDrift() && isOn()) pause(false); // we started it, so we stop it
+    releaseDrift();
+    if (fsByDrift && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    fsByDrift = false;
     removeEventListener('keydown', key);
     ['pointermove', 'pointerdown', 'keydown', 'touchstart'].forEach((t) => removeEventListener(t, wake));
     document.body.classList.remove('idle'); ambientEl.style.removeProperty('--pulse');

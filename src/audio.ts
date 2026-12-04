@@ -43,14 +43,29 @@ function ui() {
 export async function play(remember = true): Promise<boolean> {
   try {
     graph();
-    await ctx!.resume();
-    if (ctx!.state !== 'running') return false;
     if (audio.paused) audio.volume = 0;
-    await audio.play();
+    // Both calls are made synchronously, before any await: Safari only honours them inside the original click.
+    const started = audio.play();
+    const resumed = ctx!.resume();
+    await Promise.all([started, resumed]);
+    if (ctx!.state !== 'running') { audio.pause(); ui(); return false; }
     fadeTo(base * duck, 2200);
     if (remember) localStorage.setItem(KEY, 'on');
     ui(); return true;
   } catch { ui(); return false; }
+}
+
+/** Drift's temporary start: music that was off is switched on for the visit and switched off again on leaving Drift.
+ *  Call it from the click that opens Drift (a user gesture), and again from Drift as a fallback. */
+let temp = false;
+export const startedForDrift = () => temp;
+export const releaseDrift = () => { temp = false; };
+export async function startForDrift(): Promise<boolean> {
+  if (isOn()) return true; // already playing (by the visitor, or just started by this same click): leave it as it is
+  temp = true;
+  const ok = await play(false);
+  if (!ok) temp = false;
+  return ok;
 }
 export function pause(remember = true) {
   fadeTo(0, 700, () => { audio.pause(); ui(); });
@@ -59,8 +74,7 @@ export function pause(remember = true) {
 /** Gentle ducking while a viewer/lightbox is open. */
 export function setDuck(on: boolean) { duck = on ? 0.45 : 1; if (isOn()) fadeTo(base * duck, 900); }
 
-btn.addEventListener('click', () => (isOn() ? pause() : play()));
-export const canAutoplay = () => !!(navigator as any).userActivation?.hasBeenActive;
+btn.addEventListener('click', () => { temp = false; /* the visitor is in charge now */ return isOn() ? pause() : play(); });
 
 function startViz() {
   if (vizRaf) return;

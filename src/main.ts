@@ -5,12 +5,12 @@ import './style.css';
 import { reduced, data } from './util';
 import { initCursor } from './cursor';
 import { setCounter, setAmbient, say } from './chrome';
-import { play, userMuted } from './audio';
+import { play, userMuted, startForDrift, isOn } from './audio';
 import { home } from './views/home';
 import { works } from './views/works';
 import { contents } from './views/contents';
 import { monthly } from './views/monthly';
-import { drift } from './views/drift';
+import { drift, enterDriftFullscreen } from './views/drift';
 import { about } from './views/about';
 import { notFound } from './views/notfound';
 import { metaFor } from '../scripts/site-meta.mjs';
@@ -58,6 +58,8 @@ document.addEventListener('click', (e) => {
   if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
   if (a.hasAttribute('data-enter') && !userMuted()) play(); // the click is the gesture that allows sound
+  if (new URL(a.href).pathname.replace(/\/+$/, '') === '/drift' && !isOn()) startForDrift(); // start inside the click itself (Safari)
+  if (new URL(a.href).pathname.replace(/\/+$/, '') === '/drift') enterDriftFullscreen();
   go(a.href);
 });
 addEventListener('popstate', () => {
