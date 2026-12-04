@@ -28,3 +28,6 @@ Music/
 public/img/
 public/og/
 src/data.json
+
+# Local-only handoff notes for working sessions (the repo is public; keep this file on disk, never commit)
+HANDOFF.md
