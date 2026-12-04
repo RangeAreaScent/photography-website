@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 import sharp from 'sharp';
 import matter from 'gray-matter';
 
@@ -125,4 +126,5 @@ export async function prepareSite({ quiet = false } = {}) {
   return data;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) await prepareSite();
+// run when invoked as a script (compare as URLs: a plain string compare breaks on folder names with spaces)
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await prepareSite();
