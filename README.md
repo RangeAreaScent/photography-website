@@ -2,6 +2,8 @@
 
 개인 포토그래피 사이트 ("Projection Room" 디자인). Vite + vanilla TypeScript 정적 사이트 → GitHub → Vercel 자동 배포.
 
+> **개발자/AI 세션용 인수인계 문서: [`HANDOFF.md`](./HANDOFF.md)** (구조, 결정 이력, 함정, 미검증 항목, 롤백 방법).
+>
 > **예전 사이트(Astro, 밝은 회색 디자인)로 돌아가기**: 모든 예전 코드는 git 태그 `legacy-v1`에 그대로 있습니다.
 > `git checkout legacy-v1` 로 확인하거나, 라이브를 되돌리려면 `git revert -m 1 <병합 커밋>` (자세한 내용은 아래 "되돌리기").
 
