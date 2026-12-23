@@ -492,6 +492,8 @@ app.post('/api/publish', async (req, res) => {
     await fs.writeFile(filePath, md);
 
     execSync('npm run prepare-photos', { cwd: ROOT, stdio: 'inherit' });
+    // convert new/changed photos here so they are committed below and Vercel doesn't have to
+    execSync('npm run prepare-site', { cwd: ROOT, stdio: 'inherit' });
     execSync('node scripts/write-monthly-redirect.mjs', { cwd: ROOT, stdio: 'inherit' });
 
     execSync('git add -A', { cwd: ROOT });

@@ -2,7 +2,9 @@
 //   public/img/*.avif|webp   responsive images (3 sizes), named by a hash of the source file so edits never serve stale copies
 //   public/og/*.jpg          1200x630 link-preview images
 //   src/data.json            everything the front end needs (works, monthly, about)
-// All three are generated (gitignored). Runs before dev/build, after prepare-photos (originals → src/content).
+// Images are committed to git, so only new or changed photos are ever converted (once, on this computer) and Vercel just copies them.
+// data.json is rebuilt every time (gitignored). Runs before dev/build and on admin Publish, after prepare-photos (originals → src/content).
+// The files are served with a one-year cache: if you change sizes/quality below, also change RECIPE so every file gets a new name.
 // Missing or unreadable files are skipped with a warning; they never break the build.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,7 +19,20 @@ const IMG = path.join(ROOT, 'public/img');
 const OG = path.join(ROOT, 'public/og');
 const LONG = [900, 1800, 2800]; // long-side targets
 
-const hashOf = (file) => crypto.createHash('sha1').update(fs.readFileSync(file)).digest('hex').slice(0, 8);
+const RECIPE = ''; // e.g. 'v2' after changing how images are encoded
+const hashOf = (file) => crypto.createHash('sha1').update(fs.readFileSync(file)).update(RECIPE).digest('hex').slice(0, 8);
+
+/** Create dir/base+suffix unless it exists. `suffix` starts with the photo's content hash, so a renamed photo or series reuses its old files.
+ *  Written to a temporary name first: an interrupted run can't leave a broken image behind. */
+async function make(dir, base, suffix, encode) {
+  const out = path.join(dir, base + suffix);
+  if (fs.existsSync(out)) return false;
+  const tmp = path.join(dir, `.tmp-${process.pid}-${base}${suffix}`);
+  const twin = fs.readdirSync(dir).find((f) => !f.startsWith('.') && f.endsWith(suffix));
+  if (twin) fs.copyFileSync(path.join(dir, twin), tmp); else await encode().toFile(tmp);
+  fs.renameSync(tmp, out);
+  return !twin;
+}
 const clean = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const mdFiles = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.md')).sort() : []);
 
@@ -25,6 +40,7 @@ export async function prepareSite({ quiet = false } = {}) {
   fs.mkdirSync(IMG, { recursive: true });
   fs.mkdirSync(OG, { recursive: true });
   const keepImg = new Set(), keepOg = new Set();
+  let made = 0; // files actually encoded in this run
   const log = (...a) => { if (!quiet) console.log(...a); };
 
   async function processPhoto(abs, idBase) {
@@ -41,18 +57,16 @@ export async function prepareSite({ quiet = false } = {}) {
       if (sizes.some((s) => s.w === tw)) continue;
       const f = `${id}-${tw}`;
       keepImg.add(`${f}.avif`); keepImg.add(`${f}.webp`);
-      if (!fs.existsSync(`${IMG}/${f}.avif`) || !fs.existsSync(`${IMG}/${f}.webp`)) {
-        const base = sharp(abs).rotate().resize({ width: tw });
-        await base.clone().avif({ quality: 52, effort: 3 }).toFile(`${IMG}/${f}.avif`);
-        await base.clone().webp({ quality: 80 }).toFile(`${IMG}/${f}.webp`);
-      }
+      const resized = () => sharp(abs).rotate().resize({ width: tw });
+      if (await make(IMG, idBase, `-${hash}-${tw}.avif`, () => resized().avif({ quality: 52, effort: 3 }))) made++;
+      if (await make(IMG, idBase, `-${hash}-${tw}.webp`, () => resized().webp({ quality: 80 }))) made++;
       sizes.push({ w: tw });
     }
     const tiny = await sharp(abs).rotate().resize({ width: 24 }).blur(0.5).webp({ quality: 60 }).toBuffer();
     // 1200x630 cover crop for link previews
     const og = `${id}.jpg`;
     keepOg.add(og);
-    if (!fs.existsSync(`${OG}/${og}`)) await sharp(abs).rotate().resize(1200, 630, { fit: 'cover' }).jpeg({ quality: 82 }).toFile(`${OG}/${og}`);
+    if (await make(OG, idBase, `-${hash}.jpg`, () => sharp(abs).rotate().resize(1200, 630, { fit: 'cover' }).jpeg({ quality: 82 }))) made++;
     return { id, w: rw, h: rh, ratio: Math.round((rw / rh) * 1000) / 1000, sizes, glow: 'data:image/webp;base64,' + tiny.toString('base64'), og };
   }
 
@@ -106,11 +120,11 @@ export async function prepareSite({ quiet = false } = {}) {
     for (const w of [640, 1100]) {
       const name = `about-${h}-${w}.webp`;
       keepImg.add(name);
-      if (!fs.existsSync(`${IMG}/${name}`)) await sharp(portrait).resize({ width: w }).webp({ quality: 82 }).toFile(`${IMG}/${name}`);
+      if (await make(IMG, 'about', `-${h}-${w}.webp`, () => sharp(portrait).resize({ width: w }).webp({ quality: 82 }))) made++;
     }
     const og = `about-${h}.jpg`;
     keepOg.add(og);
-    if (!fs.existsSync(`${OG}/${og}`)) await sharp(portrait).resize(1200, 630, { fit: 'cover' }).jpeg({ quality: 82 }).toFile(`${OG}/${og}`);
+    if (await make(OG, 'about', `-${h}.jpg`, () => sharp(portrait).resize(1200, 630, { fit: 'cover' }).jpeg({ quality: 82 }))) made++;
     const ab = await sharp(portrait).resize({ width: 24 }).webp({ quality: 60 }).toBuffer();
     data.about = { id: `about-${h}`, w: pm.width, h: pm.height, ratio: pm.width / pm.height, glow: 'data:image/webp;base64,' + ab.toString('base64'), og };
   }
@@ -122,7 +136,7 @@ export async function prepareSite({ quiet = false } = {}) {
   }
 
   fs.writeFileSync(path.join(ROOT, 'src/data.json'), JSON.stringify(data));
-  log(`site data: ${data.works.length} series (${data.works.reduce((n, w) => n + w.photos.length, 0)} photos), ${data.monthly.length} months${pruned ? `, ${pruned} stale files removed` : ''}`);
+  log(`site data: ${data.works.length} series (${data.works.reduce((n, w) => n + w.photos.length, 0)} photos), ${data.monthly.length} months, ${made} images converted${pruned ? `, ${pruned} stale files removed` : ''}`);
   return data;
 }
 

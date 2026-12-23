@@ -7,6 +7,9 @@ const vt = (fn: () => void) => {
   fn(); return { finished: Promise.resolve() };
 };
 
+const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+const countWord = (n: number) => WORDS[n] ?? String(n);
+
 export function works(el: HTMLElement, startSlug?: string) {
   const series: any[] = data.works;
   const flat: { p: any; s: any; k: number }[] = series.flatMap((s) => s.photos.map((p: any, k: number) => ({ p, s, k })));
@@ -38,7 +41,7 @@ export function works(el: HTMLElement, startSlug?: string) {
     <div class="track">
       <div class="panel lead">
         <p class="p-num mono" aria-hidden="true">Works</p>
-        <h2 class="p-title">Two series,<br><em>${total} frames.</em></h2>
+        <h2 class="p-title">${countWord(series.length)} series,<br><em>${total} frames.</em></h2>
         <p class="p-meta mono hint"><span class="hint-fine">Scroll · drag · ← →</span><span class="hint-touch">Swipe →</span></p>
       </div>
       ${panels}

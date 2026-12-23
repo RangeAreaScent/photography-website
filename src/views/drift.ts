@@ -49,6 +49,7 @@ export function drift(el: HTMLElement) {
   const showInterval = () => { intervalBtn.textContent = `${seconds}s`; intervalBtn.setAttribute('aria-label', `Change time per photograph, currently ${seconds} seconds`); };
   showInterval();
   const soundBtn = document.getElementById('sound') as HTMLButtonElement; // the footer toggle doubles as the hint
+  const ahead = document.createElement('div'); // off-page: holds the next photograph so it downloads early
   let i = -1, front = 1, paused = reduced.matches, tm = 0, seq = 0, pulseRaf = 0;
   // WebGL dissolve when available and motion is allowed; otherwise the plain CSS crossfade.
   if (!reduced.matches) root.classList.add('gl-on'); // canvas must be displayed to be measured
@@ -59,12 +60,13 @@ export function drift(el: HTMLElement) {
   const showPause = () => { pauseBtn.innerHTML = paused ? ICON_PLAY : ICON_PAUSE; pauseBtn.setAttribute('aria-label', paused ? 'Play' : 'Pause'); pauseBtn.setAttribute('aria-pressed', String(paused)); };
   showPause();
 
+  const photo = (s: (typeof slides)[number]) => picture(s.p, { sizes: '94vw', alt: s.alt, eager: true });
   async function show(idx: number) {
     idx = (idx + n) % n; i = idx;
     const my = ++seq;
     const s = slides[idx];
     const next = layers[1 - front], prev = layers[front];
-    next.innerHTML = picture(s.p, { sizes: '94vw', alt: s.alt, eager: true });
+    next.innerHTML = photo(s);
     next.style.setProperty('--r', String(s.p.ratio));
     const img = next.querySelector('img')!;
     try { await img.decode(); } catch { /* still show */ }
@@ -76,9 +78,7 @@ export function drift(el: HTMLElement) {
     setCounter(idx + 1, n, '');
     setAmbient(s.p.glow);
     schedule();
-    // preload the following photo
-    const nx = slides[(idx + 1) % n].p;
-    new Image().src = `/img/${nx.id}-${nx.sizes[Math.min(1, nx.sizes.length - 1)].w}.webp`;
+    ahead.innerHTML = photo(slides[(idx + 1) % n]); // same markup, so the browser fetches exactly the file it will show
   }
   function schedule() {
     clearTimeout(tm);

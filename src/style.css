@@ -2,7 +2,6 @@
 :root {
   color-scheme: dark;
   --ground: oklch(0.15 0.004 70);
-  --ground-2: oklch(0.2 0.005 70);
   --ink: oklch(0.94 0.012 85);
   --ink-2: oklch(0.72 0.01 80);
   --ink-3: oklch(0.52 0.008 80);
@@ -211,8 +210,6 @@ body.idle .d-ctl, body.idle .d-dock { opacity: 0; }
 .d-dock { position: absolute; right: var(--pad); bottom: calc(var(--pad) + 3.1rem); z-index: 5; display: flex; flex-direction: column; gap: 0.6rem; transition: opacity 0.8s; }
 .d-dock button { width: 2.75rem; height: 2.75rem; border-radius: 50%; display: grid; place-items: center; padding: 0; font: 0.62rem var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); border: 1px solid color-mix(in oklab, var(--ink) 24%, transparent); background: color-mix(in oklab, var(--ground) 45%, transparent); backdrop-filter: blur(8px); transition: color 0.3s, border-color 0.3s; }
 .d-dock button:hover { color: var(--ink); border-color: color-mix(in oklab, var(--ink) 60%, transparent); }
-.d-sound { position: absolute; z-index: 6; left: 50%; bottom: calc(var(--pad) + 2.6rem); translate: -50% 0; color: var(--amber); border-bottom: 1px solid color-mix(in oklab, var(--amber) 50%, transparent); padding: 0.3rem 0; }
-.d-sound[hidden] { display: none; }
 .d-timer { position: absolute; z-index: 5; left: 0; bottom: 0; height: 1px; width: 100%; background: var(--amber); transform: scaleX(0); transform-origin: left; opacity: 0.8; }
 @keyframes d-timer { to { transform: scaleX(1); } }
 body[data-route='drift'] .reel-progress { display: none; }

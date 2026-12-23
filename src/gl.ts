@@ -32,7 +32,8 @@ void dissolve(vec2 px){
   float mB = smoothstep(0., .75, uT);
   float kA = 1. - smoothstep(.35, 1., uT);
   vec3 a = smp(uA, uRectA, px).rgb;
-  vec3 b = grade(blurAt(uB, uRectB, px, (1. - mB) * 10.), .8 + .2 * mB, .45 + .55 * mB);
+  vec3 b = vec3(0.);
+  if (aB > 0.) b = grade(mB < 1. ? blurAt(uB, uRectB, px, (1. - mB) * 10.) : smp(uB, uRectB, px).rgb, .8 + .2 * mB, .45 + .55 * mB);
   float ab = aB * mB;
   vec3 col = b * ab + a * aA * kA * (1. - ab);
   float al = ab + aA * kA * (1. - ab);
@@ -52,6 +53,7 @@ void mist(vec2 px, float s){
 }
 void main(){
   vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uDpr;
+  if (uT <= 0.) { gl_FragColor = smp(uA, uRectA, px); return; } // no transition running: just the photo, no blur work
   if (uMode > .5) mist(px, uRes.y / uDpr); else dissolve(px);
 }`;
 
@@ -80,7 +82,8 @@ export function createGL(canvas: HTMLCanvasElement) {
 
   const mode = new URLSearchParams(location.search).get('fx') === 'mist' ? 1 : 0;
   const dur = mode ? 3600 : 3200; // length of the transition itself
-  let A: Tex = null, B: Tex = null, t0 = 0, raf = 0, dead = false;
+  let A: Tex = null, B: Tex = null, t0 = 0, raf = 0, last = 0, dead = false;
+  const HOLD_FRAME = 1000 / 30; // between transitions only the very slow zoom moves: 30 fps is plenty
   const GROW = 0.035;
   const dpr = () => Math.min(2, window.devicePixelRatio || 1);
 
@@ -112,8 +115,10 @@ export function createGL(canvas: HTMLCanvasElement) {
   const grow = (x: Tex, now: number) => { if (!x) return 1; const k = Math.min(1, Math.max(0, (now - x.since) / x.span)); return x.from + (x.to - x.from) * k; };
 
   function frame(now: number) {
+    raf = 0;
     if (dead) return;
-    raf = requestAnimationFrame(frame);
+    if (!B && now - last < HOLD_FRAME - 2) { raf = requestAnimationFrame(frame); return; }
+    last = now;
     let T = 0;
     if (B) {
       T = Math.min(1, (now - t0) / dur);
@@ -127,8 +132,11 @@ export function createGL(canvas: HTMLCanvasElement) {
     gl!.uniform1f(u.t, T < .5 ? 2 * T * T : 1 - Math.pow(-2 * T + 2, 2) / 2);
     gl!.clearColor(0, 0, 0, 0); gl!.clear(gl!.COLOR_BUFFER_BIT);
     gl!.drawArrays(gl!.TRIANGLE_STRIP, 0, 4);
+    if (B || (A && now < A.since + A.span)) wake(); // otherwise nothing moves any more (e.g. paused): stop until show() or a resize
   }
-  addEventListener('resize', resize); resize(); raf = requestAnimationFrame(frame);
+  function wake() { if (!raf && !dead) raf = requestAnimationFrame(frame); }
+  const onResize = () => { resize(); last = 0; wake(); };
+  addEventListener('resize', onResize); resize();
 
   return {
     /** Transition to a decoded image. `dwell` = how long it will stay (ms); the slow zoom is spread over dwell + transition. */
@@ -140,7 +148,8 @@ export function createGL(canvas: HTMLCanvasElement) {
       const zoomedIn = cur ? cur.to > cur.from : false;
       B = { t: upload(img), r: ratio, since: now, span: dwell + dur, from, to: cur ? (zoomedIn ? 1 : 1 + GROW) : 1 + GROW };
       t0 = now;
+      wake();
     },
-    destroy() { dead = true; cancelAnimationFrame(raf); removeEventListener('resize', resize); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
+    destroy() { dead = true; cancelAnimationFrame(raf); removeEventListener('resize', onResize); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
   };
 }

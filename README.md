@@ -338,11 +338,13 @@ exiftool -gps:all= -location:all= -overwrite_original src/content/monthly/*.jpg
 
 ```
 originals/ ──prepare-photos──▶ src/content/ ──prepare-site──▶ public/img, public/og, src/data.json ──vite build──▶ dist/
- (로컬, git 제외)              (git에 들어감)                   (자동 생성, git 제외)
+ (로컬, git 제외)              (git에 들어감)                   (자동 생성: 이미지는 git에 들어가고 data.json 만 제외)
 ```
 
 - `prepare-photos`: 예전과 동일 (긴 쪽 3000px JPEG, GPS 제거).
 - `prepare-site`: 새로 추가. `src/content` 의 `.md` + 사진을 읽어 AVIF/WebP 3단계 크기, 링크 미리보기 이미지(1200x630), 데이터 파일을 만듭니다. `npm run dev` / `npm run build` 가 자동으로 실행. 사진 파일 내용이 바뀌면 자동으로 새로 만들고, 안 쓰는 생성 파일은 자동 정리.
+- 변환은 **새로 추가되거나 바뀐 사진만, 이 Mac에서 한 번** 합니다 (admin Publish 때 자동). 결과가 함께 커밋되므로 Vercel은 변환 없이 복사만 하고, 사진이 늘어도 배포가 느려지지 않습니다.
+- `/assets`, `/img`, `/og` 는 1년 캐시(`vercel.json`). 파일명에 내용 해시가 있어 안전합니다. 변환 크기·품질을 바꿀 때는 `prepare-site.mjs` 의 `RECIPE` 도 바꾸세요.
 - `npm run dev` 중에 admin이나 Finder로 `src/content` 를 바꾸면 자동으로 다시 만들고 새로고침됩니다.
 - 사진 하나가 깨지거나 없어도 빌드는 멈추지 않고 경고만 출력하고 그 사진만 건너뜁니다 (터미널의 `[site]` 경고 확인).
 - 각 사진의 `title` / `caption` (admin에서 입력): `caption`(없으면 `title`)이 접근성용 설명(alt)으로 쓰이고, 확대 화면 하단에 `title` 이 표시됩니다.
